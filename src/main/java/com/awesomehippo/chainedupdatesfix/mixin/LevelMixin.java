@@ -1,10 +1,13 @@
 package com.awesomehippo.chainedupdatesfix.mixin;
 
+import com.awesomehippo.chainedupdatesfix.config.Config;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -12,7 +15,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Level.class)
 public abstract class LevelMixin {
@@ -34,6 +39,13 @@ public abstract class LevelMixin {
 
     @Shadow
     public abstract void neighborChanged(BlockPos pos, Block block, BlockPos fromPos);
+
+    @Inject(method = "neighborChanged(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos;)V", at = @At("HEAD"), cancellable = true)
+    private void chainedupdatesfix$skipNonTicking(BlockPos pos, Block block, BlockPos fromPos, CallbackInfo ci) {
+        if (Config.SKIP_NON_TICKING_CHUNKS.get() && ((Level) (Object) this).getChunkSource() instanceof ServerChunkCache chunks && !chunks.isPositionTicking(ChunkPos.asLong(pos))) {
+            ci.cancel();
+        }
+    }
 
     @Redirect(method = "neighborChanged(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;neighborChanged(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos;Z)V"))
     private void chainedupdatesfix$neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean moving) {
